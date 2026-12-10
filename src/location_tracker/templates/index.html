@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Location Tracker — Folium Map &amp; Geofence Monitor</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --panel: #111827;
+      --card: #1e293b;
+      --border: #334155;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-dark: #0284c7;
+      --green: #22c55e;
+      --red: #ef4444;
+      --amber: #f59e0b;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 20px;
+      background: var(--panel);
+      border-bottom: 1px solid var(--border);
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    header h1 {
+      margin: 0;
+      font-size: 18px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .stats-bar {
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+      font-size: 13px;
+    }
+    .stat-pill {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 5px 12px;
+      color: var(--muted);
+    }
+    .stat-pill strong { color: var(--text); }
+    .layout {
+      display: grid;
+      grid-template-columns: 380px 1fr;
+      flex: 1;
+      min-height: 0;
+    }
+    aside {
+      background: var(--panel);
+      border-right: 1px solid var(--border);
+      padding: 14px;
+      overflow-y: auto;
+      max-height: calc(100vh - 58px);
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+    }
+    .card h2 {
+      margin: 0 0 10px 0;
+      font-size: 14px;
+      color: var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    label {
+      display: block;
+      font-size: 11px;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    input, select, textarea {
+      width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 7px 9px;
+      font-size: 13px;
+      margin-bottom: 8px;
+    }
+    .row-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+    }
+    .btn-row {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    button, .btn-link {
+      background: var(--accent-dark);
+      color: white;
+      border: none;
+      border-radius: 6px;
+      padding: 8px 12px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+    }
+    button:hover, .btn-link:hover { filter: brightness(1.12); }
+    button.secondary, .btn-link.secondary { background: #334155; }
+    button.success { background: #15803d; }
+    button.danger { background: #b91c1c; }
+    button.small { padding: 4px 8px; font-size: 11px; }
+    main {
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+    }
+    .map-wrap {
+      position: relative;
+      flex: 1;
+      min-height: 440px;
+      border-bottom: 1px solid var(--border);
+    }
+    iframe#mapFrame {
+      width: 100%;
+      height: 100%;
+      min-height: 440px;
+      border: none;
+      background: #e2e8f0;
+    }
+    .bottom-panels {
+      display: grid;
+      grid-template-columns: 1.2fr 0.8fr;
+      background: var(--panel);
+      height: 270px;
+    }
+    .table-panel {
+      padding: 12px;
+      overflow-y: auto;
+      border-right: 1px solid var(--border);
+    }
+    .alerts-panel {
+      padding: 12px;
+      overflow-y: auto;
+    }
+    .panel-title {
+      font-size: 13px;
+      font-weight: 700;
+      margin: 0 0 8px 0;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      color: var(--accent);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    th, td {
+      text-align: left;
+      padding: 6px 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    th { color: var(--muted); font-weight: 600; position: sticky; top: 0; background: var(--panel); }
+    .badge {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 600;
+    }
+    .badge-inside { background: rgba(34, 197, 94, 0.2); color: #4ade80; }
+    .badge-outside { background: rgba(239, 68, 68, 0.2); color: #f87171; }
+    .badge-src { background: rgba(56, 189, 248, 0.18); color: #7dd3fc; }
+    .alert-item {
+      background: var(--card);
+      border-left: 4px solid var(--amber);
+      border-radius: 6px;
+      padding: 8px 10px;
+      margin-bottom: 8px;
+      font-size: 12px;
+    }
+    .alert-item.EXITED { border-left-color: var(--red); }
+    .alert-item.ENTERED { border-left-color: var(--green); }
+    .gf-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 0;
+      border-bottom: 1px solid var(--border);
+      font-size: 12px;
+    }
+    .gf-item:last-child { border-bottom: none; }
+    .toast {
+      position: fixed;
+      top: 68px;
+      right: 20px;
+      z-index: 9999;
+      background: #0f172a;
+      border: 1px solid var(--accent);
+      color: var(--text);
+      padding: 10px 14px;
+      border-radius: 8px;
+      font-size: 13px;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+      display: none;
+      max-width: 340px;
+    }
+    @media (max-width: 980px) {
+      .layout { grid-template-columns: 1fr; }
+      aside { max-height: none; border-right: none; border-bottom: 1px solid var(--border); }
+      .bottom-panels { grid-template-columns: 1fr; height: auto; }
+      .table-panel { border-right: none; border-bottom: 1px solid var(--border); max-height: 240px; }
+      .alerts-panel { max-height: 240px; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>📍 Location Tracker &amp; Navigation Monitor</h1>
+    <div class="stats-bar">
+      <div class="stat-pill">Latest: <strong id="statLatest">—</strong></div>
+      <div class="stat-pill">Waypoints: <strong id="statPoints">0</strong></div>
+      <div class="stat-pill">Distance: <strong id="statDistance">0.00 km</strong></div>
+      <div class="stat-pill">Avg Speed: <strong id="statSpeed">0.0 km/h</strong></div>
+      <div class="stat-pill">Alerts: <strong id="statAlerts">0</strong></div>
+    </div>
+  </header>
+
+  <div id="toast" class="toast"></div>
+
+  <div class="layout">
+    <aside>
+      <!-- IP Geolocation -->
+      <section class="card">
+        <h2>1. IP Geolocation</h2>
+        <label for="ipInput">IP Address (leave blank for your public IP)</label>
+        <input id="ipInput" type="text" placeholder="e.g. 8.8.8.8 or blank for current IP" />
+        <div class="btn-row">
+          <button onclick="trackIP()">Track IP Location</button>
+          <button class="secondary" onclick="simulateRoute()">Simulate GPS Route</button>
+        </div>
+      </section>
+
+      <!-- GPS / NMEA Input -->
+      <section class="card">
+        <h2>
+          2. GPS / NMEA Data Stream
+          <button class="secondary small" onclick="fillSampleNMEA()">Sample NMEA</button>
+        </h2>
+        <div class="row-2">
+          <div>
+            <label for="gpsLat">Latitude</label>
+            <input id="gpsLat" type="number" step="any" placeholder="37.7749" />
+          </div>
+          <div>
+            <label for="gpsLon">Longitude</label>
+            <input id="gpsLon" type="number" step="any" placeholder="-122.4194" />
+          </div>
+        </div>
+        <div class="row-2">
+          <div>
+            <label for="gpsCity">City</label>
+            <input id="gpsCity" type="text" placeholder="Optional" />
+          </div>
+          <div>
+            <label for="gpsCountry">Country</label>
+            <input id="gpsCountry" type="text" placeholder="Optional" />
+          </div>
+        </div>
+        <label for="nmeaInput">Or NMEA-0183 Sentence ($GPGGA / $GPRMC)</label>
+        <input id="nmeaInput" type="text" placeholder="$GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,*47" />
+        <div style="display:flex; align-items:center; gap:6px; margin-bottom:8px;">
+          <input id="resolveCityChk" type="checkbox" style="width:auto; margin:0;" />
+          <label for="resolveCityChk" style="margin:0;">Reverse-geocode city/country (Nominatim)</label>
+        </div>
+        <button class="success" onclick="trackGPS()">Log GPS Point</button>
+      </section>
+
+      <!-- Geofencing -->
+      <section class="card">
+        <h2>
+          3. Geofencing Zones
+          <button class="secondary small" onclick="fillGeofenceFromLatest()">Use Latest Coords</button>
+        </h2>
+        <label for="gfName">Zone Name</label>
+        <input id="gfName" type="text" placeholder="Office / Home Base" />
+        <div class="row-2">
+          <div>
+            <label for="gfLat">Center Lat</label>
+            <input id="gfLat" type="number" step="any" placeholder="37.7749" />
+          </div>
+          <div>
+            <label for="gfLon">Center Lon</label>
+            <input id="gfLon" type="number" step="any" placeholder="-122.4194" />
+          </div>
+        </div>
+        <div class="row-2">
+          <div>
+            <label for="gfRadius">Radius (meters)</label>
+            <input id="gfRadius" type="number" value="500" min="10" />
+          </div>
+          <div>
+            <label for="gfAlertOn">Alert Trigger</label>
+            <select id="gfAlertOn">
+              <option value="both">Enter &amp; Exit</option>
+              <option value="exit">Exit Only</option>
+              <option value="enter">Enter Only</option>
+            </select>
+          </div>
+        </div>
+        <button onclick="addGeofence()">Add Geofence</button>
+        <div id="geofenceList" style="margin-top: 10px;"></div>
+      </section>
+
+      <!-- Exports & Maintenance -->
+      <section class="card">
+        <h2>4. Export &amp; History Controls</h2>
+        <div class="btn-row">
+          <a class="btn-link secondary" href="/export/map.html">Export Map HTML</a>
+          <a class="btn-link secondary" href="/export/history.csv">Export CSV</a>
+          <a class="btn-link secondary" href="/export/history.geojson">GeoJSON</a>
+          <button class="danger" onclick="clearHistory()">Clear History</button>
+        </div>
+      </section>
+    </aside>
+
+    <main>
+      <div class="map-wrap">
+        <iframe id="mapFrame" src="/map" title="Interactive Folium Location Map"></iframe>
+      </div>
+
+      <div class="bottom-panels">
+        <div class="table-panel">
+          <div class="panel-title">
+            <span>Location History Log</span>
+            <button class="secondary small" onclick="refreshAll()">Refresh</button>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Time (UTC)</th>
+                <th>Source</th>
+                <th>City, Country</th>
+                <th>Lat, Lon</th>
+                <th>Speed</th>
+              </tr>
+            </thead>
+            <tbody id="historyBody"></tbody>
+          </table>
+        </div>
+
+        <div class="alerts-panel">
+          <div class="panel-title">
+            <span>Geofence Alerts</span>
+            <button class="secondary small" onclick="ackAlerts()">Acknowledge All</button>
+          </div>
+          <div id="alertsList"></div>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script>
+    let latestLocation = null;
+
+    function showToast(msg, isError = false) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.style.borderColor = isError ? "#ef4444" : "#38bdf8";
+      el.style.display = "block";
+      setTimeout(() => { el.style.display = "none"; }, 4200);
+    }
+
+    function reloadMap() {
+      const frame = document.getElementById("mapFrame");
+      frame.src = "/map?t=" + Date.now();
+    }
+
+    async function refreshState() {
+      const res = await fetch("/api/state");
+      const data = await res.json();
+      const s = data.summary;
+      latestLocation = s.latest_location;
+
+      document.getElementById("statPoints").textContent = s.point_count;
+      document.getElementById("statDistance").textContent = s.total_distance_km.toFixed(2) + " km";
+      document.getElementById("statSpeed").textContent = s.avg_speed_kmh.toFixed(1) + " km/h";
+      document.getElementById("statAlerts").textContent = data.alerts.length;
+      document.getElementById("statLatest").textContent = latestLocation
+        ? `${latestLocation.city}, ${latestLocation.country} (${latestLocation.latitude.toFixed(4)}, ${latestLocation.longitude.toFixed(4)})`
+        : "—";
+
+      // History rows
+      const tbody = document.getElementById("historyBody");
+      tbody.innerHTML = data.locations.map(loc => `
+        <tr>
+          <td>${loc.id}</td>
+          <td>${loc.timestamp.replace("T", " ").replace("+00:00", "")}</td>
+          <td><span class="badge badge-src">${loc.source}</span></td>
+          <td>${loc.city}, ${loc.country}</td>
+          <td>${loc.latitude.toFixed(5)}, ${loc.longitude.toFixed(5)}</td>
+          <td>${loc.speed_kmh != null ? loc.speed_kmh.toFixed(1) + " km/h" : "—"}</td>
+        </tr>
+      `).join("") || "<tr><td colspan='6' style='color:#94a3b8'>No locations logged yet.</td></tr>";
+
+      // Geofences
+      const gfBox = document.getElementById("geofenceList");
+      gfBox.innerHTML = data.geofences.map(gf => {
+        const statusBadge = gf.is_inside === null
+          ? ""
+          : `<span class="badge ${gf.is_inside ? "badge-inside" : "badge-outside"}">${gf.is_inside ? "INSIDE" : "OUTSIDE"} (${gf.distance_m}m)</span>`;
+        return `
+          <div class="gf-item">
+            <div>
+              <strong>${gf.name}</strong> (${gf.radius_m}m, ${gf.alert_on}) ${statusBadge}<br>
+              <span style="color:#94a3b8">${gf.center_lat.toFixed(4)}, ${gf.center_lon.toFixed(4)}</span>
+            </div>
+            <div class="btn-row">
+              <button class="secondary small" onclick="toggleGeofence(${gf.id}, ${!gf.enabled})">${gf.enabled ? "Disable" : "Enable"}</button>
+              <button class="danger small" onclick="deleteGeofence(${gf.id})">Del</button>
+            </div>
+          </div>
+        `;
+      }).join("") || "<div style='color:#94a3b8;font-size:12px;'>No geofences configured.</div>";
+
+      // Alerts
+      const alertsBox = document.getElementById("alertsList");
+      alertsBox.innerHTML = data.alerts.map(a => `
+        <div class="alert-item ${a.event_type}">
+          <div><strong>${a.event_type}</strong> — ${a.geofence_name} ${a.acknowledged ? "" : "<span class='badge badge-outside'>NEW</span>"}</div>
+          <div style="color:#cbd5e1">${a.city}, ${a.country} (${a.latitude.toFixed(4)}, ${a.longitude.toFixed(4)})</div>
+          <div style="color:#94a3b8">${a.distance_m} m from center &bull; ${a.timestamp}</div>
+        </div>
+      `).join("") || "<div style='color:#94a3b8;font-size:12px;'>No geofence alerts triggered yet.</div>";
+    }
+
+    async function refreshAll() {
+      await refreshState();
+      reloadMap();
+    }
+
+    async function trackIP() {
+      const ip = document.getElementById("ipInput").value.trim();
+      const res = await fetch("/api/track/ip", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ ip_address: ip || null })
+      });
+      const data = await res.json();
+      if (!res.ok) return showToast(data.error || "IP lookup failed", true);
+      const msg = `Logged IP location: ${data.location.city}, ${data.location.country}`;
+      showToast(data.alerts.length ? `${msg} | ${data.alerts.length} geofence alert(s)!` : msg);
+      await refreshAll();
+    }
+
+    async function trackGPS() {
+      const nmea = document.getElementById("nmeaInput").value.trim();
+      const resolveCity = document.getElementById("resolveCityChk").checked;
+      const body = nmea
+        ? { nmea, resolve_city: resolveCity }
+        : {
+            latitude: document.getElementById("gpsLat").value,
+            longitude: document.getElementById("gpsLon").value,
+            city: document.getElementById("gpsCity").value || "Unknown",
+            country: document.getElementById("gpsCountry").value || "Unknown",
+            resolve_city: resolveCity
+          };
+      const res = await fetch("/api/track/gps", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body)
+      });
+      const data = await res.json();
+      if (!res.ok) return showToast(data.error || "GPS ingestion failed", true);
+      showToast(data.alerts.length
+        ? `Logged GPS (${data.location.latitude}, ${data.location.longitude}) | ${data.alerts.length} alert(s)!`
+        : `Logged GPS (${data.location.latitude}, ${data.location.longitude})`);
+      await refreshAll();
+    }
+
+    async function simulateRoute() {
+      const res = await fetch("/api/simulate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ steps: 12 })
+      });
+      const data = await res.json();
+      if (!res.ok) return showToast(data.error || "Simulation failed", true);
+      showToast(`Simulated ${data.ingested_count} GPS waypoints (${data.alerts.length} geofence alert(s))`);
+      await refreshAll();
+    }
+
+    async function addGeofence() {
+      const res = await fetch("/api/geofences", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: document.getElementById("gfName").value,
+          center_lat: document.getElementById("gfLat").value,
+          center_lon: document.getElementById("gfLon").value,
+          radius_m: document.getElementById("gfRadius").value,
+          alert_on: document.getElementById("gfAlertOn").value
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) return showToast(data.error || "Failed to add geofence", true);
+      showToast(`Added geofence '${data.name}'`);
+      await refreshAll();
+    }
+
+    async function toggleGeofence(id, enabled) {
+      await fetch(`/api/geofences/${id}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ enabled })
+      });
+      await refreshAll();
+    }
+
+    async function deleteGeofence(id) {
+      await fetch(`/api/geofences/${id}`, { method: "DELETE" });
+      await refreshAll();
+    }
+
+    async function ackAlerts() {
+      await fetch("/api/alerts/ack", { method: "POST" });
+      await refreshState();
+    }
+
+    async function clearHistory() {
+      if (!confirm("Clear all location history and alerts?")) return;
+      await fetch("/api/history/clear", { method: "POST" });
+      await refreshAll();
+    }
+
+    function fillSampleNMEA() {
+      document.getElementById("nmeaInput").value =
+        "$GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,*47";
+    }
+
+    function fillGeofenceFromLatest() {
+      if (!latestLocation) return showToast("No tracked location yet.", true);
+      document.getElementById("gfLat").value = latestLocation.latitude;
+      document.getElementById("gfLon").value = latestLocation.longitude;
+    }
+
+    refreshState();
+  </script>
+</body>
+</html>
